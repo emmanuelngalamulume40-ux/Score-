@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mon App Football</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --accent-dark: #16a34a;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      margin: 0;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    select, button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+
+    button.primary {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.primary:hover {
+      background: var(--accent);
+      color: #052e16;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .tab-btn {
+      cursor: pointer;
+      white-space: nowrap;
+      transition: 0.2s;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #052e16;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    #status {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 520px;
+    }
+
+    th, td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+
+    th {
+      background: #0b1220;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    tr:hover td {
+      background: var(--card-hover);
+    }
+
+    .team-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .crest {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+    }
+
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .match-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .match-team {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 6px 0;
+    }
+
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      background: #334155;
+    }
+
+    .badge.live {
+      background: #dc2626;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Mon App Football</h1>
+      <div class="controls">
+        <select id="competitionSelect">
+          <option value="PL">Premier League (Angleterre)</option>
+          <option value="PD">La Liga (Espagne)</option>
+          <option value="BL1">Bundesliga (Allemagne)</option>
+          <option value="SA">Serie A (Italie)</option>
+          <option value="FL1">Ligue 1 (France)</option>
+          <option value="CL">UEFA Champions League</option>
+          <option value="DED">Eredivisie (Pays-Bas)</option>
+          <option value="PPL">Primeira Liga (Portugal)</option>
+          <option value="BSA">Brasileirão Série A (Brésil)</option>
+          <option value="ELC">Championship (Angleterre)</option>
+        </select>
+        <button id="refreshBtn" class="primary" type="button">Actualiser</button>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="standings" type="button">Classement</button>
+      <button class="tab-btn" data-tab="matches" type="button">Matchs</button>
+      <button class="tab-btn" data-tab="scorers" type="button">Meilleurs buteurs</button>
+      <button class="tab-btn" data-tab="teams" type="button">Équipes</button>
+    </div>
+
+    <div id="status">Chargement...</div>
+    <div id="content"></div>
+  </div>
+
+  <script>
+    const API_TOKEN = "e92061235a514af0a87cc3c84621874e";
+    const BASE_URL = "https://api.football-data.org/v4";
+
+    let currentTab = "standings";
+    // Cache en mémoire pour éviter de dépasser la limite de requêtes par minute
+    const cache = {};
+
+    const competitionSelect = document.getElementById("competitionSelect");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const statusEl = document.getElementById("status");
+    const contentEl = document.getElementById("content");
+    const tabButtons = document.querySelectorAll(".tab-btn");
+
+    async function apiGet(endpoint, forceRefresh = false) {
+      if (!forceRefresh && cache[endpoint]) {
+        return cache[endpoint];
+      }
+
+      const response = await fetch(`${BASE_URL}${endpoint}`, {
+        headers: {
+          "X-Auth-Token": API_TOKEN
+        }
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || `Erreur HTTP ${response.status}`);
+      }
+
+      cache[endpoint] = data;
+      return data;
+    }
+
+    function renderStandings(data) {
+      const tableObj = data.standings.find((s) => s.type === "TOTAL") || data.standings[0];
+      if (!tableObj || !tableObj.table.length) {
+        contentEl.innerHTML = "<p>Aucun classement disponible.</p>";
+        return;
+      }
+
+      const rows = tableObj.table.map((row) => `
+        <tr>
+          <td>${row.position}</td>
+          <td>
+            <div class="team-row">
+              ${row.team.crest ? `<img class="crest" src="${row.team.crest}" alt="" />` : ""}
+              <span>${row.team.shortName || row.team.name}</span>
+            </div>
+          </td>
+          <td>${row.playedGames}</td>
+          <td>${row.won}</td>
+          <td>${row.draw}</td>
+          <td>${row.lost}</td>
+          <td>${row.goalDifference}</td>
+          <td><strong>${row.points}</strong></td>
+        </tr>
+      `).join("");
+
+      contentEl.innerHTML = `
+        <div class="card">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Équipe</th>
+                <th>MJ</th>
+                <th>G</th>
+                <th>N</th>
+                <th>P</th>
+                <th>Diff</th>
+                <th>Pts</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderMatches(data) {
+      const matches = data.matches || [];
+      if (!matches.length) {
+        contentEl.innerHTML = "<p>Aucun match trouvé.</p>";
+        return;
+      }
+
+      // On affiche les 24 matchs les plus proches autour de la journée actuelle
+      const currentMatchday = data.season?.currentMatchday;
+      let filtered = matches;
+      if (currentMatchday) {
+        filtered = matches.filter(
+          (m) => m.matchday >= currentMatchday - 1 && m.matchday <= currentMatchday + 1
+        );
+      }
+      if (!filtered.length) filtered = matches.slice(-20);
+
+      const cards = filtered.map((m) => {
+        const date = new Date(m.utcDate).toLocaleString("fr-FR", {
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+        const isLive = m.status === "IN_PLAY" || m.status === "PAUSED";
+        const homeScore = m.score.fullTime.home ?? "-";
+        const awayScore = m.score.fullTime.away ?? "-";
+
+        return `
+          <div class="item-card">
+            <div class="match-header">
+              <span>Journée ${m.matchday ?? "-"} • ${date}</span>
+              <span class="badge ${isLive ? "live" : ""}">${m.status}</span>
+            </div>
+            <div class="match-team">
+              <div class="team-row">
+                ${m.homeTeam.crest ? `<img class="crest" src="${m.homeTeam.crest}" alt="" />` : ""}
+                <span>${m.homeTeam.shortName || m.homeTeam.name}</span>
+              </div>
+              <strong>${homeScore}</strong>
+            </div>
+            <div class="match-team">
+              <div class="team-row">
+                ${m.awayTeam.crest ? `<img class="crest" src="${m.awayTeam.crest}" alt="" />` : ""}
+                <span>${m.awayTeam.shortName || m.awayTeam.name}</span>
+              </div>
+              <strong>${awayScore}</strong>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      contentEl.innerHTML = `<div class="grid-cards">${cards}</div>`;
+    }
+
+    function renderScorers(data) {
+      const scorers = data.scorers || [];
+      if (!scorers.length) {
+        contentEl.innerHTML = "<p>Aucun buteur disponible pour cette compétition.</p>";
+        return;
+      }
+
+      const rows = scorers.map((item, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td><strong>${item.player.name}</strong></td>
+          <td>
+            <div class="team-row">
+              ${item.team.crest ? `<img class="crest" src="${item.team.crest}" alt="" />` : ""}
+              <span>${item.team.shortName || item.team.name}</span>
+            </div>
+          </td>
+          <td><strong>${item.goals ?? 0}</strong></td>
+          <td>${item.assists ?? 0}</td>
+          <td>${item.penalties ?? 0}</td>
+        </tr>
+      `).join("");
+
+      contentEl.innerHTML = `
+        <div class="card">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Joueur</th>
+                <th>Club</th>
+                <th>Buts</th>
+                <th>Passes D.</th>
+                <th>Penaltys</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderTeams(data) {
+      const teams = data.teams || [];
+      if (!teams.length) {
+        contentEl.innerHTML = "<p>Aucune équipe trouvée.</p>";
+        return;
+      }
+
+      const cards = teams.map((t) => `
+        <div class="item-card">
+          <div class="team-row" style="margin-bottom: 8px;">
+            ${t.crest ? `<img class="crest" src="${t.crest}" alt="" />` : ""}
+            <strong>${t.name}</strong>
+          </div>
+          <div style="font-size: 0.85rem; color: var(--muted);">
+            <div>Stade : ${t.venue || "Non renseigné"}</div>
+            <div>Fondé en : ${t.founded || "-"}</div>
+            <div>Couleurs : ${t.clubColors || "-"}</div>
+          </div>
+        </div>
+      `).join("");
+
+      contentEl.innerHTML = `<div class="grid-cards">${cards}</div>`;
+    }
+
+    async function loadView(forceRefresh = false) {
+      const code = competitionSelect.value;
+      statusEl.textContent = "Chargement des données...";
+      contentEl.innerHTML = "";
+
+      try {
+        if (currentTab === "standings") {
+          const data = await apiGet(`/competitions/${code}/standings`, forceRefresh); statusEl.textContent = `${data.competition.name} — Classement`;
+          renderStandings(data);
+        } else if (currentTab === "matches") {
+          const data = await apiGet(`/competitions/${code}/matches`, forceRefresh); statusEl.textContent = `${data.competition.name} — Matchs`;
+          renderMatches(data);
+        } else if (currentTab === "scorers") {
+          const data = await apiGet(`/competitions/${code}/scorers?limit=20`, forceRefresh); statusEl.textContent = `${data.competition.name} — Top 20 Buteurs`;
+          renderScorers(data);
+        } else if (currentTab === "teams") {
+          const data = await apiGet(`/competitions/${code}/teams`, forceRefresh); statusEl.textContent = `${data.competition.name} — ${data.teams.length} équipes`; renderTeams(data); } } catch (err) { statusEl.textContent = `Erreur : ${err.message}`;
+      }
+    }
+
+    tabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tabButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTab = btn.dataset.tab;
+        loadView();
+      });
+    });
+
+    competitionSelect.addEventListener("change", () => loadView());
+    refreshBtn.addEventListener("click", () => loadView(true));
+
+    // Chargement initial
+    loadView();
+  </script>
+</body>
+  </html>
+            
