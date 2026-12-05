@@ -1,0 +1,245 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NGALAM'S SCORE</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#07110d;color:white;font-family:Arial,sans-serif}
+header{background:#10251a;padding:22px 15px;border-bottom:2px solid #00e676}
+header h1{color:#00e676;font-size:26px}
+header p{color:#aaa;margin-top:7px;font-size:12px}
+nav{display:flex;gap:8px;overflow-x:auto;padding:12px;background:#102019}
+nav button{background:#20362a;color:white;border:0;padding:12px;border-radius:8px;white-space:nowrap}
+nav button.active{background:#00e676;color:#07110d}
+main{padding:15px}
+h2{font-size:19px;margin:20px 0 12px}
+select{width:100%;padding:13px;background:#17291e;color:white;border:1px solid #345440;border-radius:8px}
+.card{background:#14251b;border:1px solid #294333;border-radius:12px;padding:16px;margin:12px 0}
+.match{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:center}
+.team{width:37%;font-size:13px}
+.score{font-size:22px;font-weight:bold;color:#00e676}
+.small{font-size:11px;color:#a9b8ae;margin-top:9px}
+.status{color:#00e676;font-size:11px;margin-top:8px}
+.scorer{display:flex;justify-content:space-between;align-items:center;padding:15px;background:#14251b;border-radius:10px;margin:9px 0}
+.goals{color:#00e676;font-weight:bold}
+.hidden{display:none}
+footer{text-align:center;padding:25px;color:#87978d;font-size:12px}
+#message{color:#ffc75e;font-size:13px;margin-top:12px}
+</style>
+</head>
+<body>
+
+<header>
+<h1>⚽ NGALAM'S SCORE</h1>
+<p>LIVE SCORES • FOOTBALL • AFRIQUE & MONDE</p>
+<p style="color:#00e676;margin-top:12px">● SUIVEZ LE FOOTBALL EN DIRECT</p>
+</header>
+
+<nav>
+<button class="active" onclick="showPage('scores',this)">⚽ Scores</button>
+<button onclick="showPage('buteurs',this)">🥇 Buteurs</button>
+<button onclick="showPage('infos',this)">🏆 Compétitions</button>
+</nav>
+
+<main>
+
+<section id="scores">
+<h2>🔥 Matchs en direct</h2>
+<div id="liveMatches">
+<div class="card">Chargement des matchs...</div>
+</div>
+
+<h2>🏆 Choisir un championnat</h2>
+<select id="league" onchange="loadScorers()">
+<option value="PL">🏴 Premier League</option>
+<option value="PD">🇪🇸 La Liga</option>
+<option value="SA">🇮🇹 Serie A</option>
+<option value="BL1">🇩🇪 Bundesliga</option>
+<option value="FL1">🇫🇷 Ligue 1</option>
+<option value="CL">🌍 Ligue des champions UEFA</option>
+<option value="DED">🇳🇱 Eredivisie</option>
+<option value="PPL">🇵🇹 Liga Portugal</option>
+<option value="AFCON">🌍 CAN - Coupe d'Afrique</option>
+<option value="CAF">🏆 Ligue des champions CAF</option>
+<option value="DRC">🇨🇩 Championnat de RDC</option>
+</select>
+
+<h2>📅 Matchs du championnat</h2>
+<div id="leagueMatches">
+<div class="card">Sélectionne un championnat.</div>
+</div>
+</section>
+
+<section id="buteurs" class="hidden">
+<h2>🥇 Meilleurs buteurs</h2>
+<div id="scorers">
+<div class="card">Sélectionne un championnat.</div>
+</div>
+</section>
+
+<section id="infos" class="hidden">
+<h2>🌍 NOS COMPÉTITIONS</h2>
+<div class="card">🏴 Premier League</div>
+<div class="card">🇪🇸 Liga espagnole</div>
+<div class="card">🇮🇹 Serie A</div>
+<div class="card">🇩🇪 Bundesliga</div>
+<div class="card">🇫🇷 Ligue 1</div>
+<div class="card">🏆 Ligue des champions UEFA</div>
+<div class="card">🌍 Coupe d'Afrique des Nations (CAN)</div>
+<div class="card">🏆 Ligue des champions CAF</div>
+<div class="card">🇨🇩 Championnat de RDC</div>
+</section>
+
+<div id="message"></div>
+</main>
+
+<footer>
+<h3 style="color:#00e676">NGALAM'S SCORE ⚽</h3>
+<p>Tous les scores. Tous les championnats.</p>
+<p>© 2026 NGALAM'S SCORE</p>
+</footer>
+
+<script>
+const API_KEY="TON_TOKEN_API_ICI";
+const BASE="https://api.football-data.org/v4";
+
+const competitions={
+ PL:"PL",PD:"PD",SA:"SA",BL1:"BL1",
+ FL1:"FL1",CL:"CL",DED:"DED",PPL:"PPL",
+ AFCON:"AFCON",CAF:"CAF",DRC:"DRC"
+};
+
+function showPage(page,button){
+ document.querySelectorAll("main section").forEach(s=>s.classList.add("hidden"));
+ document.getElementById(page).classList.remove("hidden");
+ document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+ button.classList.add("active");
+}
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+async function api(path){
+ if(API_KEY==="TON_TOKEN_API_ICI")throw new Error("Ajoute ta clé API.");
+ const response=await fetch(BASE+path,{
+  headers:{"X-Auth-Token":API_KEY}
+ });
+ if(!response.ok)throw new Error("Erreur API : "+response.status);
+ return response.json();
+}
+
+async function loadMatches(){
+ const area=document.getElementById("liveMatches");
+ try{
+  const data=await api("/matches?status=LIVE");
+  if(!data.matches?.length){
+   area.innerHTML='<div class="card">Aucun match en direct actuellement.</div>';
+   return;
+  }
+  area.innerHTML=data.matches.map(m=>`
+   <div class="card">
+    <div class="match">
+     <div class="team">${escapeHTML(m.homeTeam.name)}</div>
+     <div class="score">${m.score.fullTime.home??m.score.halfTime.home??0} - ${m.score.fullTime.away??m.score.halfTime.away??0}</div>
+     <div class="team">${escapeHTML(m.awayTeam.name)}</div>
+    </div>
+    <div class="small">${escapeHTML(m.competition.name)}</div>
+    <div class="status">● ${escapeHTML(m.status)}</div>
+   </div>
+  `).join("");
+ }catch(e){
+  area.innerHTML='<div class="card">Scores indisponibles.</div>';
+  document.getElementById("message").textContent=e.message;
+ }
+}
+
+async function loadScorers(){
+ const code=document.getElementById("league").value;
+ const area=document.getElementById("scorers");
+ area.innerHTML='<div class="card">Chargement...</div>';
+
+ if(!["PL","PD","SA","BL1","FL1","CL","DED","PPL"].includes(code)){
+  area.innerHTML='<div class="card">Cette compétition n’est pas disponible dans Football-Data.org. Une autre source de données sera nécessaire pour afficher ses buteurs.</div>';
+  return;
+ }
+
+ try{
+  const data=await api("/competitions/"+code+"/scorers?limit=20");
+  if(!data.scorers?.length){
+   area.innerHTML='<div class="card">Aucun buteur disponible.</div>';
+   return;
+  }
+  area.innerHTML=data.scorers.map((s,i)=>`
+   <div class="scorer">
+    <div>
+     <strong>${i+1}. ${escapeHTML(s.player.name)}</strong>
+     <div class="small">${escapeHTML(s.team.name)}</div>
+    </div>
+    <div class="goals">⚽ ${s.goals} buts</div>
+   </div>
+  `).join("");
+ }catch(e){
+  area.innerHTML='<div class="card">Impossible de charger les buteurs.</div>';
+  document.getElementById("message").textContent=e.message;
+ }
+}
+
+async function loadLeagueMatches(){
+ const code=document.getElementById("league").value;
+ const area=document.getElementById("leagueMatches");
+
+ if(!["PL","PD","SA","BL1","FL1","CL","DED","PPL"].includes(code)){
+  area.innerHTML='<div class="card">Calendrier non disponible avec cette API pour cette compétition.</div>';
+  return;
+ }
+
+ area.innerHTML='<div class="card">Chargement...</div>';
+
+ try{
+  const data=await api("/competitions/"+code+"/matches?status=SCHEDULED,FINISHED,LIVE");
+  const matches=(data.matches||[]).slice(0,15);
+
+  if(!matches.length){
+   area.innerHTML='<div class="card">Aucun match disponible.</div>';
+   return;
+  }
+
+  area.innerHTML=matches.map(m=>`
+   <div class="card">
+    <div class="match">
+     <div class="team">${escapeHTML(m.homeTeam.name)}</div>
+     <div class="score">${m.score.fullTime.home??"-"} - ${m.score.fullTime.away??"-"}</div>
+     <div class="team">${escapeHTML(m.awayTeam.name)}</div>
+    </div>
+    <div class="small">${new Date(m.utcDate).toLocaleString("fr-FR")}</div>
+    <div class="status">${escapeHTML(m.status)}</div>
+   </div>
+  `).join("");
+ }catch(e){
+  area.innerHTML='<div class="card">Calendrier indisponible.</div>';
+ }
+}
+
+document.getElementById("league").addEventListener("change",loadLeagueMatches);
+
+function refresh(){
+ loadMatches();
+ loadScorers();
+ loadLeagueMatches();
+}
+
+refresh();
+setInterval(loadMatches,60000);
+setInterval(loadLeagueMatches,300000);
+setInterval(loadScorers,900000);
+</script>
+</body>
+  </html>
+  
